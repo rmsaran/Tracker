@@ -1,0 +1,1542 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Personal Ledger</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#22314A">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Ledger">
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400;8..60,600;8..60,700&family=IBM+Plex+Mono:wght@400;500;600&display=swap');
+
+:root{
+  --paper:#E8E0C9;
+  --paper-light:#F6F1E2;
+  --ink:#22314A;
+  --ink-soft:#5B6478;
+  --rule:#C6BB9C;
+  --rule-red:#9C3B34;
+  --green:#33513B;
+  --green-tint:#DCE4DA;
+  --amber:#A8672A;
+}
+
+*{box-sizing:border-box;}
+body{
+  margin:0;
+  background:var(--paper);
+  color:var(--ink);
+  font-family:'Source Serif 4', serif;
+  padding:18px 14px 60px;
+}
+
+.ledger{
+  max-width:640px;
+  margin:0 auto;
+  background:var(--paper-light);
+  border:1px solid var(--rule);
+  position:relative;
+  padding-left:26px;
+}
+.ledger::before{
+  content:"";
+  position:absolute;
+  left:20px;
+  top:0;
+  bottom:0;
+  width:1px;
+  background:var(--rule-red);
+  opacity:0.55;
+}
+
+.ledger-head{
+  padding:22px 18px 14px 8px;
+  border-bottom:2px solid var(--ink);
+}
+.stamp{font-size:22px;font-weight:700;letter-spacing:0.3px;}
+.stamp-sub{font-size:12.5px;color:var(--ink-soft);margin-top:2px;}
+.month-nav{
+  display:flex;align-items:center;gap:14px;margin-top:12px;
+  font-family:'IBM Plex Mono', monospace;font-size:14px;
+}
+.month-nav button{
+  background:none;border:1px solid var(--ink);color:var(--ink);
+  width:26px;height:26px;cursor:pointer;font-size:15px;line-height:1;
+}
+.month-nav button:hover:not(:disabled){background:var(--ink);color:var(--paper-light);}
+.month-nav button:disabled{opacity:0.3;cursor:not-allowed;}
+.month-nav span{min-width:150px;}
+
+section{padding:16px 18px 16px 8px;border-bottom:1px solid var(--rule);}
+
+h2{font-size:13px;font-weight:600;margin:0 0 12px;color:var(--ink-soft);}
+.section-note{font-size:11.5px;color:var(--ink-soft);margin:-6px 0 12px;}
+
+/* Backup reminder */
+.backup-banner{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+  margin:0 18px 0 8px;padding:9px 12px;
+  border:1px solid var(--amber);color:var(--amber);font-size:12.5px;background:var(--paper);
+}
+.backup-banner button{
+  background:none;border:1px solid var(--amber);color:var(--amber);cursor:pointer;
+  font-family:'Source Serif 4', serif;font-size:12.5px;padding:5px 10px;
+}
+.backup-banner button:hover{background:var(--amber);color:var(--paper-light);}
+
+/* Budget plan editor */
+.budget-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px;}
+.budget-grid .full{grid-column:1/-1;}
+.plan-row{display:flex;align-items:center;gap:8px;margin-bottom:10px;}
+.plan-name{flex:1;font-size:13px;}
+.plan-name small{display:block;font-size:11px;color:var(--ink-soft);margin-top:1px;}
+.plan-row input{width:110px;}
+.plan-totals{
+  margin-top:16px;padding:10px 12px;border:1px solid var(--rule);background:var(--paper);
+  font-size:12.5px;display:flex;flex-direction:column;gap:4px;
+}
+.plan-totals .row{display:flex;justify-content:space-between;}
+.plan-totals .row span:last-child{font-family:'IBM Plex Mono', monospace;font-weight:600;}
+.plan-totals .neg{color:var(--rule-red);}
+.plan-totals .pos{color:var(--green);}
+.save-budgets{
+  width:100%;background:var(--ink);color:var(--paper-light);border:none;padding:10px;
+  font-family:'Source Serif 4', serif;font-weight:600;font-size:13px;cursor:pointer;margin-top:16px;
+}
+.save-budgets:hover{background:var(--rule-red);}
+
+/* Health badge */
+.health-badge{
+  display:inline-flex;align-items:center;gap:7px;
+  font-size:12.5px;color:var(--ink-soft);margin-bottom:14px;
+  border:1px solid var(--rule);padding:5px 10px;
+}
+.health-badge .dot{width:8px;height:8px;border-radius:50%;background:var(--ink-soft);flex:none;}
+.health-badge.good .dot{background:var(--green);}
+.health-badge.warn .dot{background:var(--amber);}
+.health-badge.bad .dot{background:var(--rule-red);}
+.health-badge.good{color:var(--green);border-color:var(--green);}
+.health-badge.warn{color:var(--amber);border-color:var(--amber);}
+.health-badge.bad{color:var(--rule-red);border-color:var(--rule-red);}
+
+.summary-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px 20px;}
+.summary-cell .label{font-size:11.5px;color:var(--ink-soft);}
+.summary-cell .value{
+  font-family:'IBM Plex Mono', monospace;font-size:19px;font-weight:600;margin-top:2px;
+}
+.value.neg{color:var(--rule-red);}
+.value.pos{color:var(--green);}
+
+.text-btn{
+  background:none;border:1px solid var(--ink);color:var(--ink);cursor:pointer;
+  font-family:'Source Serif 4', serif;font-size:12.5px;padding:7px 12px;
+}
+.text-btn:hover{background:var(--ink);color:var(--paper-light);}
+
+/* Progress bars */
+.progress-wrap .label-row{
+  display:flex;justify-content:space-between;font-size:12.5px;color:var(--ink-soft);margin-bottom:6px;
+}
+.progress-wrap .label-row span:last-child{font-family:'IBM Plex Mono', monospace;color:var(--ink);}
+.progress-track{height:8px;background:var(--paper);border:1px solid var(--rule);}
+.progress-fill{height:100%;background:var(--green);}
+.progress-fill.warn{background:var(--amber);}
+.progress-fill.over{background:var(--rule-red);}
+.progress-note{font-size:11.5px;color:var(--ink-soft);margin-top:5px;}
+.sub-line{font-size:11.5px;color:var(--ink-soft);margin-top:6px;line-height:1.5;}
+
+/* Group cards */
+.group-card{margin-bottom:20px;}
+.group-card:last-child{margin-bottom:0;}
+.group-head{
+  display:flex;justify-content:space-between;font-size:13px;font-weight:600;
+  border-bottom:1px solid var(--ink);padding-bottom:5px;margin-bottom:10px;
+}
+.group-head span:last-child{font-family:'IBM Plex Mono', monospace;}
+.group-card.kind-savings .group-head{color:var(--green);border-color:var(--green);}
+
+.entry-form{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.entry-form .full{grid-column:1/-1;}
+label{display:block;font-size:11px;color:var(--ink-soft);margin-bottom:4px;}
+input, select{
+  width:100%;
+  font-family:'IBM Plex Mono', monospace;
+  font-size:16px;
+  padding:7px 8px;
+  border:1px solid var(--rule);
+  background:var(--paper-light);
+  color:var(--ink);
+}
+input:focus, select:focus{outline:2px solid var(--ink);outline-offset:1px;}
+button.primary{
+  grid-column:1/-1;background:var(--ink);color:var(--paper-light);border:none;padding:10px;
+  font-family:'Source Serif 4', serif;font-size:14px;font-weight:600;cursor:pointer;margin-top:2px;
+}
+button.primary:hover{background:var(--rule-red);}
+button.primary.editing{background:var(--green);}
+.cancel-edit{
+  grid-column:1/-1;background:none;border:none;color:var(--ink-soft);
+  font-family:'Source Serif 4', serif;font-size:12.5px;text-decoration:underline;cursor:pointer;padding:2px 0;
+}
+
+.check-row{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--ink-soft);}
+.check-row input{width:auto;}
+
+.filters{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px;}
+.filters .text-btn{grid-column:1/-1;}
+.filter-note{margin:-2px 0 12px;}
+.toolbar{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;}
+.toolbar input[type="text"]{flex:1;min-width:120px;}
+.toolbar button{
+  border:1px solid var(--ink);background:none;color:var(--ink);cursor:pointer;
+  font-family:'Source Serif 4', serif;font-size:12.5px;padding:0 10px;white-space:nowrap;
+}
+.toolbar button:hover{background:var(--ink);color:var(--paper-light);}
+
+table{width:100%;border-collapse:collapse;font-size:13px;}
+th{
+  text-align:left;font-size:11px;color:var(--ink-soft);font-weight:600;
+  padding-bottom:6px;border-bottom:1px solid var(--ink);
+}
+td{padding:7px 4px;border-bottom:1px dashed var(--rule);font-family:'IBM Plex Mono', monospace;}
+td.amt{text-align:right;}
+td.note-col{font-family:'Source Serif 4', serif;font-size:12.5px;color:var(--ink-soft);}
+.main-tag{font-family:'Source Serif 4', serif;font-size:10.5px;color:var(--ink-soft);margin-top:1px;}
+.auto-tag{font-size:9.5px;color:var(--ink-soft);border:1px solid var(--rule);padding:1px 4px;margin-left:4px;font-family:'IBM Plex Mono', monospace;}
+tr.row-savings td{color:var(--green);background:var(--green-tint);font-weight:600;}
+tr.row-savings .main-tag{color:var(--green);}
+.del-btn, .edit-btn{
+  background:none;border:none;cursor:pointer;font-size:14px;
+  font-family:'Source Serif 4', serif;padding:0 3px;
+}
+.del-btn{color:var(--rule-red);}
+.edit-btn{color:var(--ink-soft);}
+.empty-row td{
+  text-align:center;color:var(--ink-soft);font-family:'Source Serif 4', serif;padding:16px 0;
+}
+
+/* Category table */
+.cat-table td, .cat-table th{font-family:'IBM Plex Mono', monospace;}
+.cat-table td.cat-name{font-family:'Source Serif 4', serif;display:flex;align-items:center;gap:7px;}
+.cat-swatch{width:9px;height:9px;flex:none;display:inline-block;}
+.cat-table td.amt, .cat-table td.pct{text-align:right;}
+
+.pie-wrap{display:flex;flex-direction:column;align-items:center;gap:10px;margin-top:18px;}
+.pie{width:150px;height:150px;border-radius:50%;border:1px solid var(--rule);}
+.legend{font-size:11.5px;width:100%;max-width:260px;}
+.legend-item{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px;}
+.legend-item .name{display:flex;align-items:center;gap:6px;}
+.swatch{width:9px;height:9px;flex:none;}
+
+details summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--ink-soft);list-style:none;}
+details summary::-webkit-details-marker{display:none;}
+details summary::before{content:"+ ";}
+details[open] summary::before{content:"– ";}
+.settings-body{margin-top:14px;}
+.cat-list{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 12px;}
+.cat-chip{
+  border:1px solid var(--rule);padding:4px 8px;font-size:12px;
+  font-family:'IBM Plex Mono', monospace;display:flex;align-items:center;gap:6px;
+}
+.cat-chip button{background:none;border:none;color:var(--rule-red);cursor:pointer;font-size:12px;padding:0;}
+.sub-group{margin-bottom:14px;}
+.sub-group-title{font-size:12px;font-weight:600;color:var(--ink-soft);margin-bottom:4px;}
+.sub-group .cat-list{margin:4px 0 8px;}
+.cat-chip button.ren{color:var(--ink-soft);}
+.sub-add{display:flex;gap:8px;}
+.sub-add input{flex:1;min-width:0;}
+.sub-add button{border:1px solid var(--ink);background:none;color:var(--ink);cursor:pointer;font-family:'Source Serif 4', serif;font-size:12.5px;padding:0 12px;}
+.sub-add button:hover{background:var(--ink);color:var(--paper-light);}
+.status-note{font-size:11px;color:var(--ink-soft);margin-top:16px;padding:0 18px 0 8px;}
+
+@media print{
+  body{background:#fff;padding:0;}
+  .ledger{border:none;max-width:100%;padding-left:0;}
+  .ledger::before{display:none;}
+  .no-print{display:none !important;}
+  .month-nav button{display:none;}
+  #entriesTable th:last-child, #entriesTable td:last-child{display:none;}
+  section{border-bottom:1px solid #ccc; padding:10px 0;}
+}
+</style>
+</head>
+<body>
+
+<div class="ledger">
+  <div class="ledger-head">
+    <div class="stamp">Personal Ledger</div>
+    <div class="stamp-sub">Income, limits, expenses and savings goals, kept the ledger way</div>
+    <div class="month-nav">
+      <button id="prevMonth">‹</button>
+      <span id="monthLabel">—</span>
+      <button id="nextMonth">›</button>
+    </div>
+  </div>
+
+  <div class="backup-banner no-print" id="backupBanner" style="display:none;margin-top:14px;">
+    <span id="backupBannerText"></span>
+    <button id="bannerBackupBtn">Download backup</button>
+  </div>
+
+  <section class="no-print">
+    <details>
+      <summary>Budget plan</summary>
+      <div class="settings-body">
+        <div class="budget-grid">
+          <div class="full">
+            <label for="bIncome">Income / salary for <span id="incomeMonthLabel">this month</span> (₹)</label>
+            <input type="number" id="bIncome" min="0" step="1">
+          </div>
+        </div>
+        <label style="margin-top:16px;">Monthly limit per category (₹)</label>
+        <div id="planEditor"></div>
+
+        <div class="plan-totals">
+          <div class="row"><span>Total planned</span><span id="planTotal">₹0</span></div>
+          <div class="row"><span id="planRemainderLabel">Unallocated (remainder saved)</span><span id="planRemainder">₹0</span></div>
+        </div>
+
+        <label class="check-row" style="margin-top:16px;"><input type="checkbox" id="bRollover"> Carry unused expense budget into next month</label>
+        <button class="save-budgets" id="savePlanBtn">Save plan</button>
+      </div>
+    </details>
+  </section>
+
+  <section>
+    <div class="health-badge" id="healthBadge"><span class="dot"></span><span id="healthText">—</span></div>
+    <div class="summary-grid">
+      <div class="summary-cell">
+        <div class="label">Income</div>
+        <div class="value" id="sumIncome">₹0</div>
+      </div>
+      <div class="summary-cell">
+        <div class="label">Spent this month</div>
+        <div class="value" id="sumSpent">₹0</div>
+      </div>
+      <div class="summary-cell">
+        <div class="label">Expense budget left</div>
+        <div class="value" id="sumRemaining">₹0</div>
+      </div>
+      <div class="summary-cell">
+        <div class="label">Saved this month</div>
+        <div class="value" id="sumSavings">₹0</div>
+      </div>
+      <div class="summary-cell">
+        <div class="label">Debt paid</div>
+        <div class="value" id="sumDebt">₹0</div>
+      </div>
+      <div class="summary-cell">
+        <div class="label">Pending amount</div>
+        <div class="value" id="sumPending">₹0</div>
+      </div>
+    </div>
+    <div class="section-note" style="margin-top:12px;margin-bottom:0;">Pending amount is income minus everything spent, paid and saved so far. Whatever is left at month end counts as extra savings.</div>
+    <div class="section-note" id="incomeNote" style="margin-top:8px;margin-bottom:0;color:var(--amber);"></div>
+    <div class="section-note" id="rolloverNote" style="margin-top:8px;margin-bottom:0;"></div>
+    <button class="text-btn no-print" id="printBtn" style="margin-top:14px;">Print monthly summary</button>
+  </section>
+
+  <section>
+    <div class="progress-wrap">
+      <div class="label-row"><span>Savings, toward goals</span><span id="savingsText">₹0 of ₹0</span></div>
+      <div class="progress-track"><div class="progress-fill" id="savingsFill" style="width:0%"></div></div>
+      <div class="progress-note" id="savingsNote"></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>This month by plan</h2>
+    <div id="groupCards"></div>
+  </section>
+
+  <section class="no-print">
+    <h2>Daily expense log</h2>
+    <div class="section-note">Pick a sub-category. It counts toward its main category automatically. Use the note for extra detail. Savings and debt payments are logged here too.</div>
+    <div class="entry-form">
+      <div>
+        <label for="fDate">Date</label>
+        <input type="date" id="fDate">
+      </div>
+      <div>
+        <label for="fCategory">Category</label>
+        <select id="fCategory"></select>
+      </div>
+      <div>
+        <label for="fAmount">Amount (₹)</label>
+        <input type="number" id="fAmount" min="0" step="1" placeholder="0">
+      </div>
+      <div>
+        <label for="fNote">Note</label>
+        <input type="text" id="fNote" placeholder="e.g. Zomato, October bill">
+      </div>
+      <label class="check-row full" id="recurRow"><input type="checkbox" id="fRecurring"> Repeat this every month</label>
+      <button class="primary full" id="addBtn">Add entry</button>
+      <button type="button" class="cancel-edit" id="cancelEditBtn" style="display:none;">Cancel edit</button>
+    </div>
+  </section>
+
+  <section>
+    <h2>Entries this month</h2>
+    <div class="toolbar no-print">
+      <input type="text" id="searchBox" placeholder="Search">
+      <button id="exportCsvBtn">Export CSV</button>
+      <button id="importCsvBtn">Import CSV</button>
+      <input type="file" id="importCsvInput" accept=".csv" style="display:none;">
+    </div>
+    <div class="filters no-print">
+      <div>
+        <label for="filterMain">Main category</label>
+        <select id="filterMain"></select>
+      </div>
+      <div>
+        <label for="filterSub">Sub-category</label>
+        <select id="filterSub"></select>
+      </div>
+      <div>
+        <label for="filterFrom">From date</label>
+        <input type="date" id="filterFrom">
+      </div>
+      <div>
+        <label for="filterTo">To date</label>
+        <input type="date" id="filterTo">
+      </div>
+      <button type="button" class="text-btn" id="clearFiltersBtn" style="display:none;">Clear filters</button>
+    </div>
+    <div class="section-note filter-note no-print" id="filterNote"></div>
+    <table id="entriesTable">
+      <thead>
+        <tr><th>Date</th><th>Category</th><th class="note-col">Note</th><th style="text-align:right">Amount</th><th></th></tr>
+      </thead>
+      <tbody id="entryRows"></tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2>Expense categories</h2>
+    <div class="section-note">Spending only (Essentials and Guilt-free), by sub-category. Debt payments and savings are tracked above.</div>
+    <table class="cat-table">
+      <thead>
+        <tr><th>Category</th><th style="text-align:right">Amount</th><th style="text-align:right">% of spend</th></tr>
+      </thead>
+      <tbody id="catRows"></tbody>
+    </table>
+    <div class="pie-wrap">
+      <div class="pie" id="pieChart"></div>
+      <div class="legend" id="pieLegend"></div>
+    </div>
+  </section>
+
+  <section class="no-print">
+    <details>
+      <summary>Recurring entries</summary>
+      <div class="settings-body">
+        <div class="section-note">These repeat automatically each month until removed here. Removing one only stops future months, past entries stay. Deleting a single auto entry skips just that month.</div>
+        <div class="cat-list" id="recurList"></div>
+      </div>
+    </details>
+  </section>
+
+  <section class="no-print">
+    <details>
+      <summary>Manage sub-categories</summary>
+      <div class="settings-body">
+        <div class="section-note">Add your own tags under any main category. They appear in the Daily expense log dropdown and count toward their main category. Rename (✎) updates your old entries too. A tag that has entries cannot be removed, rename it instead.</div>
+        <div id="subManager"></div>
+      </div>
+    </details>
+  </section>
+
+  <section class="no-print">
+    <details>
+      <summary>Backup &amp; restore</summary>
+      <div class="settings-body">
+        <div class="section-note">Your data lives on this device only. Download a backup now and then to keep a copy, or move it to another device.</div>
+        <div class="section-note" id="backupInfo" style="margin-top:-4px;"></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="text-btn" id="downloadBackupBtn">Download backup</button>
+          <button class="text-btn" id="restoreBackupBtn">Restore from backup</button>
+          <input type="file" id="restoreBackupInput" accept=".json" style="display:none;">
+        </div>
+      </div>
+    </details>
+  </section>
+
+  <div class="status-note" id="statusNote">Loading your ledger…</div>
+</div>
+
+<script>
+const STORAGE_KEY = 'ledger-data';
+const LEDGER_START = '2026-11';   // the ledger begins in November 2026
+const PALETTE = ['#9C3B34','#33513B','#A8672A','#22314A','#6B7C93','#7A5238','#4F6D5C','#8A4F6B','#5B6478','#B4772A','#3F6C8C','#8C7A3F','#6E3F8C'];
+
+const GROUPS = [
+  {key:'essentials', name:'Essentials',         kind:'expense', subs:['Home','Rent','Food','Grocery','Snack']},
+  {key:'guilt',      name:'Guilt-free spend',   kind:'expense', subs:['Entertainment','Spends for my wants']},
+  {key:'debt',       name:'Debt',               kind:'debt',    subs:['Credit Card Bill']},
+  {key:'short',      name:'Short-term savings', kind:'savings', subs:['RD','Gold','Chit']},
+  {key:'long',       name:'Long-term savings',  kind:'savings', subs:['SIP','Emergency fund']}
+];
+const DEFAULT_SUBS = {};
+GROUPS.forEach(g => { DEFAULT_SUBS[g.key] = g.subs.slice(); });
+const ALL_SUBS = [];
+/* Load the sub-category lists (default or the user's own) into GROUPS and ALL_SUBS */
+function applySubs(map){
+  ALL_SUBS.length = 0;
+  GROUPS.forEach(g => {
+    const list = map && Array.isArray(map[g.key]) && map[g.key].length ? map[g.key] : DEFAULT_SUBS[g.key];
+    g.subs = list.slice();
+    g.subs.forEach(n => ALL_SUBS.push({name:n, group:g.key}));
+  });
+}
+function cleanSubs(raw){
+  const out = {}, seen = new Set(GROUPS.map(g => g.name.toLowerCase()));
+  GROUPS.forEach(g => {
+    const list = [];
+    (raw && Array.isArray(raw[g.key]) ? raw[g.key] : []).forEach(n => {
+      n = String(n || '').trim().slice(0,30);
+      if(n && !seen.has(n.toLowerCase())){ seen.add(n.toLowerCase()); list.push(n); }
+    });
+    out[g.key] = list.length ? list : DEFAULT_SUBS[g.key].slice();
+  });
+  return out;
+}
+applySubs(null);
+
+const DEFAULT_STATE = {
+  planVersion: 4,
+  categories: [
+    {name:'Essentials',         group:'essentials', limit:41000},
+    {name:'Guilt-free spend',   group:'guilt',      limit:1000},
+    {name:'Debt',               group:'debt',       limit:1000},
+    {name:'Short-term savings', group:'short',      limit:12000},
+    {name:'Long-term savings',  group:'long',       limit:3000}
+  ],
+  budgets: { income: 60000, rollover: false },
+  incomeByMonth: {},
+  recurringTemplates: [],
+  entries: [],
+  startMonth: null,
+  lastBackup: null
+};
+
+let state = null;
+let currentMonth = new Date();
+currentMonth.setDate(1);
+let editingId = null;
+let searchText = '';
+let filterMain = '', filterSub = '', filterFrom = '', filterTo = '';
+let filterMonthKey = '';
+let loadProblem = false;
+/* True when running inside the Android app (Capacitor), false in a normal browser */
+const IS_APP = !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
+
+function clone(o){ return JSON.parse(JSON.stringify(o)); }
+function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function monthKey(d){ return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0'); }
+function todayStr(){
+  const d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+}
+function defaultDate(){
+  const t = todayStr();
+  return t < LEDGER_START + '-01' ? LEDGER_START + '-01' : t;
+}
+/* Income is set by hand for each month. A month starts at 0 until you enter it. */
+function incomeFor(key){
+  const v = state.incomeByMonth[key];
+  return v === undefined ? 0 : v;
+}
+function syncIncomeField(){
+  document.getElementById('incomeMonthLabel').textContent = monthLabel(currentMonth);
+  const set = state.incomeByMonth[monthKey(currentMonth)];
+  document.getElementById('bIncome').value = set === undefined ? '' : set;
+  updatePlanTotals();
+}
+function clampMonth(){
+  if(monthKey(currentMonth) < state.startMonth){
+    const p = state.startMonth.split('-');
+    currentMonth = new Date(parseInt(p[0],10), parseInt(p[1],10)-1, 1);
+  }
+}
+function fmtMoney(n){ return '₹' + Math.round(n).toLocaleString('en-IN'); }
+function monthLabel(d){ return d.toLocaleDateString('en-IN', {month:'long', year:'numeric'}); }
+
+function groupByKey(key){ return GROUPS.find(g => g.key === key) || null; }
+function groupOfSub(name){
+  const low = String(name).toLowerCase();
+  const f = ALL_SUBS.find(s => s.name.toLowerCase() === low);
+  return f ? f.group : null;
+}
+function mainNameOfSub(name){
+  const g = groupByKey(groupOfSub(name));
+  return g ? g.name : '';
+}
+function kindOf(name){
+  const g = groupByKey(groupOfSub(name));
+  return g ? g.kind : 'expense';
+}
+function sumLimits(kind){
+  return state.categories
+    .filter(c => (groupByKey(c.group) || {}).kind === kind)
+    .reduce((s,c) => s + (c.limit || 0), 0);
+}
+function catColor(name){
+  const low = String(name).toLowerCase();
+  const idx = ALL_SUBS.findIndex(s => s.name.toLowerCase() === low);
+  return PALETTE[(idx < 0 ? 0 : idx) % PALETTE.length];
+}
+
+/* Turn a typed name (a sub-category or a main category) into a sub-category.
+   A main category name picks the sub-category named in the note, else its first one. */
+function resolveSub(raw, note){
+  const low = String(raw || '').trim().toLowerCase();
+  if(!low) return null;
+  const sub = ALL_SUBS.find(s => s.name.toLowerCase() === low);
+  if(sub) return sub.name;
+  const g = GROUPS.find(g => g.name.toLowerCase() === low);
+  if(g){
+    const n = String(note || '').toLowerCase();
+    const m = g.subs.find(s => n.includes(s.toLowerCase()));
+    return m || g.subs[0];
+  }
+  return null;
+}
+function fixSub(item){
+  const sub = resolveSub(item.category, item.note) || resolveSub('Essentials', item.note);
+  item.category = sub;
+  return item;
+}
+
+/* ---- Bring any saved data (any older shape) up to the current shape ---- */
+function migrate(raw){
+  raw = raw || {};
+  const nowKey = monthKey(new Date());
+  let s;
+
+  if(raw.planVersion === 3 || raw.planVersion === 4){
+    s = raw;
+    if(!s.budgets) s.budgets = {};
+    if(typeof s.budgets.income !== 'number') s.budgets.income = DEFAULT_STATE.budgets.income;
+    s.budgets.rollover = !!s.budgets.rollover;
+    const old = Array.isArray(s.categories) ? s.categories : [];
+    s.categories = DEFAULT_STATE.categories.map(d => {
+      const f = old.find(c => c.group === d.group);
+      return {name:d.name, group:d.group, limit: f ? (Number(f.limit) || 0) : d.limit};
+    });
+  } else {
+    const oldCats = Array.isArray(raw.categories) ? raw.categories : [];
+    const legacyGuilt = ['entertainment','shopping','wants'];
+    const mainFor = name => {
+      const c = oldCats.find(x => x.name === name);
+      if(c){
+        if(groupByKey(c.group)) return groupByKey(c.group).name;
+        if(c.savings) return 'Short-term savings';
+        if(c.cc) return 'Debt';
+      }
+      const low = String(name).toLowerCase();
+      const g = GROUPS.find(g => g.name.toLowerCase() === low);
+      if(g) return g.name;
+      if(legacyGuilt.includes(low)) return 'Guilt-free spend';
+      return 'Essentials';
+    };
+    const convert = e => {
+      const main = mainFor(e.category);
+      if(main === e.category) return e;
+      return Object.assign({}, e, {category: main, note: e.note ? e.category + ' – ' + e.note : e.category});
+    };
+    const limits = {};
+    if(raw.planVersion === 2){
+      oldCats.forEach(c => { if(groupByKey(c.group)) limits[c.group] = (limits[c.group] || 0) + (Number(c.limit) || 0); });
+    }
+    s = {
+      planVersion: 3,
+      categories: DEFAULT_STATE.categories.map(d => ({
+        name:d.name, group:d.group,
+        limit: raw.planVersion === 2 ? (limits[d.group] || 0) : d.limit
+      })),
+      budgets: {
+        income: (raw.planVersion === 2 && raw.budgets && typeof raw.budgets.income === 'number') ? raw.budgets.income : DEFAULT_STATE.budgets.income,
+        rollover: !!(raw.budgets && raw.budgets.rollover)
+      },
+      recurringTemplates: (raw.recurringTemplates || []).map(convert),
+      entries: (raw.entries || []).map(convert),
+      startMonth: raw.startMonth || null,
+      lastBackup: raw.lastBackup || null
+    };
+  }
+
+  if(!Array.isArray(s.entries)) s.entries = [];
+  if(!Array.isArray(s.recurringTemplates)) s.recurringTemplates = [];
+  s.entries = s.entries.filter(e => e && typeof e.date === 'string' && e.date.length >= 10);
+
+  const ibm = {};
+  if(s.incomeByMonth && typeof s.incomeByMonth === 'object'){
+    Object.keys(s.incomeByMonth).forEach(k => {
+      const v = Number(s.incomeByMonth[k]);
+      if(/^\d{4}-\d{2}$/.test(k) && isFinite(v) && v >= 0) ibm[k] = v;
+    });
+  }
+  s.incomeByMonth = ibm;
+  s.subs = cleanSubs(s.subs);
+  applySubs(s.subs);
+
+  // Every entry and recurring item ends up on a sub-category (safe to run again)
+  s.entries.forEach(fixSub);
+  s.recurringTemplates.forEach(fixSub);
+
+  s.startMonth = LEDGER_START;
+  s.recurringTemplates.forEach(t => {
+    if(!Array.isArray(t.skip)) t.skip = [];
+    if(!t.startMonth){
+      const months = s.entries.filter(e => e.recurringId === t.id).map(e => e.date.slice(0,7)).sort();
+      t.startMonth = months.length ? months[0] : s.startMonth;
+    }
+  });
+  if(typeof s.lastBackup !== 'string') s.lastBackup = null;
+  s.planVersion = 4;
+  return s;
+}
+
+/* ---- Storage: plain browser localStorage ---- */
+function migrateProfileDataIfNeeded(){
+  try{
+    if(localStorage.getItem(STORAGE_KEY)) return;
+    const activeProfile = localStorage.getItem('ledger-active-profile');
+    if(activeProfile){
+      const scoped = localStorage.getItem('ledger-data::' + activeProfile);
+      if(scoped) localStorage.setItem(STORAGE_KEY, scoped);
+    }
+  }catch(e){}
+}
+
+async function loadState(){
+  let raw = null;
+  try{ raw = localStorage.getItem(STORAGE_KEY); }catch(e){}
+  if(raw){
+    try{
+      state = migrate(JSON.parse(raw));
+      setStatus('');
+      return;
+    }catch(e){
+      // Keep a copy of what could not be read before starting fresh
+      try{ localStorage.setItem('ledger-data-unreadable-copy', raw); }catch(_){}
+      loadProblem = true;
+    }
+  }
+  state = migrate({});
+  setStatus(loadProblem
+    ? 'Your saved data could not be read, so a fresh ledger was started. A copy of the old data was kept in this browser. Restore from a backup if you have one.'
+    : 'Starting a fresh ledger.');
+}
+
+async function saveState(){
+  try{
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    return true;
+  }catch(e){
+    setStatus('Could not save just now — your browser may be blocking storage.');
+    return false;
+  }
+}
+
+function setStatus(msg){
+  document.getElementById('statusNote').textContent = msg || (IS_APP ? 'Saved in this app.' : 'Saved in this browser.');
+}
+
+/* Save a text file. In a browser it downloads. In the Android app it opens the share sheet
+   so you can save it to Drive, Files, WhatsApp and so on. Returns false if it was not saved. */
+let appPlugins = null;
+async function saveFile(name, text, mime){
+  if(IS_APP){
+    try{
+      const cap = window.Capacitor;
+      if(!appPlugins) appPlugins = {fs: cap.registerPlugin('Filesystem'), share: cap.registerPlugin('Share')};
+      const res = await appPlugins.fs.writeFile({path:name, data:text, directory:'CACHE', encoding:'utf8'});
+      await appPlugins.share.share({title:name, dialogTitle:'Save or send ' + name, url:res.uri});
+      return true;
+    }catch(err){
+      return false;
+    }
+  }
+  const blob = new Blob([text], {type:mime});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+  return true;
+}
+
+function entriesForMonth(monthDate){
+  const key = monthKey(monthDate || currentMonth);
+  return state.entries.filter(e => e.date.slice(0,7) === key);
+}
+
+function getExpenseSpentForMonth(monthDate){
+  return entriesForMonth(monthDate).filter(e => kindOf(e.category) === 'expense').reduce((s,e)=>s+e.amount,0);
+}
+
+function effectiveExpenseBudget(monthDate){
+  const base = sumLimits('expense');
+  if(!state.budgets.rollover || base <= 0) return base;
+  const prev = new Date(monthDate.getFullYear(), monthDate.getMonth()-1, 1);
+  if(monthKey(prev) < state.startMonth) return base;
+  const carry = Math.max(base - getExpenseSpentForMonth(prev), 0);
+  return base + carry;
+}
+
+/* Recurring entries are created only from the month they were set up,
+   up to the real current month, and never for a month the user skipped. */
+function ensureRecurringForMonth(monthDate){
+  const key = monthKey(monthDate);
+  if(key > monthKey(new Date())) return false;
+  let changed = false;
+  state.recurringTemplates.forEach(t=>{
+    if(key < t.startMonth) return;
+    if((t.skip || []).includes(key)) return;
+    const exists = state.entries.some(e => e.recurringId === t.id && e.date.slice(0,7) === key);
+    if(!exists){
+      const daysInMonth = new Date(monthDate.getFullYear(), monthDate.getMonth()+1, 0).getDate();
+      const day = Math.min(t.dayOfMonth, daysInMonth);
+      const dateStr = key + '-' + String(day).padStart(2,'0');
+      state.entries.push({
+        id: Date.now().toString(36)+Math.random().toString(36).slice(2,6),
+        date: dateStr, category: t.category, amount: t.amount, note: t.note,
+        recurringId: t.id, autoGenerated: true
+      });
+      changed = true;
+    }
+  });
+  return changed;
+}
+
+function populateCategorySelect(){
+  const sel = document.getElementById('fCategory');
+  const prev = sel.value;
+  sel.innerHTML = '';
+  GROUPS.forEach(g => {
+    const main = state.categories.find(c => c.group === g.key);
+    const og = document.createElement('optgroup');
+    og.label = main ? main.name : g.name;
+    g.subs.forEach(sub => {
+      const opt = document.createElement('option');
+      opt.value = sub; opt.textContent = sub;
+      og.appendChild(opt);
+    });
+    sel.appendChild(og);
+  });
+  if(prev && groupOfSub(prev)) sel.value = prev;
+  populateFilterSelects();
+}
+
+/* Filter dropdowns for Entries this month. The sub-category list follows the main category. */
+function populateFilterSelects(){
+  const mainSel = document.getElementById('filterMain');
+  const subSel = document.getElementById('filterSub');
+  if(filterMain && !groupByKey(filterMain)) filterMain = '';
+  mainSel.innerHTML = '<option value="">All</option>';
+  GROUPS.forEach(g => {
+    const main = state.categories.find(c => c.group === g.key);
+    const opt = document.createElement('option');
+    opt.value = g.key; opt.textContent = main ? main.name : g.name;
+    mainSel.appendChild(opt);
+  });
+  mainSel.value = filterMain;
+
+  subSel.innerHTML = '<option value="">All</option>';
+  const shown = filterMain ? [groupByKey(filterMain)] : GROUPS;
+  shown.forEach(g => {
+    const parent = filterMain ? subSel : document.createElement('optgroup');
+    if(!filterMain){
+      const main = state.categories.find(c => c.group === g.key);
+      parent.label = main ? main.name : g.name;
+    }
+    g.subs.forEach(n => {
+      const opt = document.createElement('option');
+      opt.value = n; opt.textContent = n;
+      parent.appendChild(opt);
+    });
+    if(!filterMain) subSel.appendChild(parent);
+  });
+  if(filterSub && (!groupOfSub(filterSub) || (filterMain && groupOfSub(filterSub) !== filterMain))) filterSub = '';
+  subSel.value = filterSub;
+}
+
+function setDateMin(){
+  document.getElementById('fDate').min = state.startMonth + '-01';
+}
+
+/* ---- Backup reminder ---- */
+function renderBackupInfo(){
+  const lb = state.lastBackup;
+  const days = lb ? Math.floor((Date.now() - new Date(lb).getTime()) / 86400000) : null;
+  const info = document.getElementById('backupInfo');
+  if(days === null) info.textContent = 'No backup downloaded yet.';
+  else if(days <= 0) info.textContent = 'Last backup: today.';
+  else info.textContent = 'Last backup: ' + days + ' day' + (days === 1 ? '' : 's') + ' ago.';
+
+  const banner = document.getElementById('backupBanner');
+  const due = state.entries.length > 0 && (days === null || days >= 7);
+  banner.style.display = due ? '' : 'none';
+  document.getElementById('backupBannerText').textContent = days === null
+    ? 'You have not taken a backup yet.'
+    : 'Last backup was ' + days + ' days ago.';
+}
+
+async function downloadBackup(){
+  const previous = state.lastBackup;
+  state.lastBackup = new Date().toISOString();
+  const ok = await saveFile('ledger-backup-' + todayStr() + '.json', JSON.stringify(state, null, 2), 'application/json');
+  if(!ok){
+    state.lastBackup = previous;
+    renderBackupInfo();
+    setStatus('Backup was not saved.');
+    return;
+  }
+  await saveState();
+  renderBackupInfo();
+  setStatus(IS_APP ? 'Backup ready. Make sure you saved it to Drive or Files.' : 'Backup downloaded.');
+}
+
+/* ---- Budget plan editor ---- */
+function renderPlanEditor(){
+  document.getElementById('bRollover').checked = !!state.budgets.rollover;
+  const host = document.getElementById('planEditor');
+  host.innerHTML = '';
+  state.categories.forEach(c => {
+    const g = groupByKey(c.group);
+    const row = document.createElement('div');
+    row.className = 'plan-row';
+    row.innerHTML = '<span class="plan-name">' + esc(c.name) + '<small data-g="' + esc(c.group) + '">' + esc(g ? g.subs.join(', ') : '') + '</small></span>' +
+      '<input type="number" class="plan-limit" min="0" step="1" data-name="' + esc(c.name) + '" value="' + c.limit + '">';
+    host.appendChild(row);
+  });
+  host.querySelectorAll('.plan-limit').forEach(inp => inp.addEventListener('input', updatePlanTotals));
+  syncIncomeField();
+}
+
+function commitPlanInputs(){
+  state.incomeByMonth[monthKey(currentMonth)] = parseFloat(document.getElementById('bIncome').value) || 0;
+  state.budgets.rollover = document.getElementById('bRollover').checked;
+  document.querySelectorAll('#planEditor .plan-limit').forEach(inp => {
+    const c = state.categories.find(c => c.name === inp.dataset.name);
+    if(c) c.limit = parseFloat(inp.value) || 0;
+  });
+}
+
+function updatePlanTotals(){
+  let planned = 0;
+  document.querySelectorAll('#planEditor .plan-limit').forEach(inp => { planned += parseFloat(inp.value) || 0; });
+  const income = parseFloat(document.getElementById('bIncome').value) || 0;
+  const rem = income - planned;
+  document.getElementById('planTotal').textContent = fmtMoney(planned);
+  const remEl = document.getElementById('planRemainder');
+  remEl.textContent = fmtMoney(Math.abs(rem));
+  remEl.className = rem < 0 ? 'neg' : 'pos';
+  document.getElementById('planRemainderLabel').textContent = rem < 0 ? 'Over-planned by' : 'Unallocated (remainder saved)';
+}
+
+/* ---- Main render ---- */
+function render(){
+  document.getElementById('monthLabel').textContent = monthLabel(currentMonth);
+  document.getElementById('prevMonth').disabled = monthKey(currentMonth) <= state.startMonth;
+
+  const ik = monthKey(currentMonth);
+  const changed = ensureRecurringForMonth(currentMonth);
+  if(changed) saveState();
+
+  const monthEntries = entriesForMonth();
+  const sumKind = k => monthEntries.filter(e => kindOf(e.category) === k).reduce((s,e)=>s+e.amount,0);
+  const spent = sumKind('expense');
+  const debtPaid = sumKind('debt');
+  const saved = sumKind('savings');
+  const income = incomeFor(ik);
+
+  const perCat = {};     // by sub-category
+  const perGroup = {};   // by main category
+  monthEntries.forEach(e => {
+    perCat[e.category] = (perCat[e.category]||0) + e.amount;
+    const gk = groupOfSub(e.category);
+    perGroup[gk] = (perGroup[gk]||0) + e.amount;
+  });
+
+  const expBudgetBase = sumLimits('expense');
+  const expBudget = effectiveExpenseBudget(currentMonth);
+  const expenseLeft = expBudget - spent;
+  const carryAmount = expBudget - expBudgetBase;
+  const pending = income - spent - debtPaid - saved;
+
+  document.getElementById('sumIncome').textContent = fmtMoney(income);
+  document.getElementById('sumSpent').textContent = fmtMoney(spent);
+  const remEl = document.getElementById('sumRemaining');
+  remEl.textContent = fmtMoney(expenseLeft);
+  remEl.className = 'value ' + (expenseLeft < 0 ? 'neg' : 'pos');
+  document.getElementById('sumSavings').textContent = fmtMoney(saved);
+  document.getElementById('sumDebt').textContent = fmtMoney(debtPaid);
+  const pendEl = document.getElementById('sumPending');
+  pendEl.textContent = fmtMoney(pending);
+  pendEl.className = 'value ' + (pending < 0 ? 'neg' : 'pos');
+
+  document.getElementById('incomeNote').textContent = state.incomeByMonth[ik] === undefined
+    ? 'Income for this month is not set yet. Enter it in Budget plan.'
+    : '';
+  document.getElementById('rolloverNote').textContent = carryAmount > 0
+    ? 'Expense budget includes ' + fmtMoney(carryAmount) + ' rolled over from last month.'
+    : '';
+
+  // Overall savings progress
+  const sTarget = sumLimits('savings');
+  const sPct = sTarget > 0 ? Math.min(saved/sTarget,1)*100 : 0;
+  document.getElementById('savingsFill').style.width = sPct + '%';
+  document.getElementById('savingsText').textContent = fmtMoney(saved) + ' of ' + fmtMoney(sTarget);
+  document.getElementById('savingsNote').textContent = sTarget > 0 && saved >= sTarget
+    ? 'All savings goals reached for this month.'
+    : (sTarget > 0 ? fmtMoney(Math.max(sTarget-saved,0)) + ' left to reach your goals.' : '');
+
+  // Health badge: red if total expense budget is exceeded, amber if any category is over its limit
+  const overList = state.categories
+    .filter(c => c.limit > 0 && (groupByKey(c.group)||{}).kind !== 'savings' && (perGroup[c.group]||0) > c.limit)
+    .map(c => c.name);
+  let level = 'good', text = 'On track';
+  if(expBudget > 0 && spent > expBudget){ level = 'bad'; text = 'Over budget'; }
+  else if(overList.length){
+    level = 'warn';
+    text = 'Over limit: ' + overList.slice(0,2).join(', ') + (overList.length > 2 ? ' +' + (overList.length-2) + ' more' : '');
+  }
+  document.getElementById('healthBadge').className = 'health-badge ' + level;
+  document.getElementById('healthText').textContent = text;
+
+  renderGroups(perCat, perGroup);
+
+  // Entries table (search and filters change the display only)
+  if(filterMonthKey !== ik){
+    // New month: date filters belong to one month, so clear them
+    filterMonthKey = ik;
+    filterFrom = ''; filterTo = '';
+    document.getElementById('filterFrom').value = '';
+    document.getElementById('filterTo').value = '';
+  }
+  const lastDay = new Date(currentMonth.getFullYear(), currentMonth.getMonth()+1, 0).getDate();
+  const fromEl = document.getElementById('filterFrom'), toEl = document.getElementById('filterTo');
+  fromEl.min = toEl.min = ik + '-01';
+  fromEl.max = toEl.max = ik + '-' + String(lastDay).padStart(2,'0');
+
+  const q = searchText.trim().toLowerCase();
+  const filtersOn = !!(q || filterMain || filterSub || filterFrom || filterTo);
+  const displayEntries = monthEntries.filter(e => {
+    if(filterMain && groupOfSub(e.category) !== filterMain) return false;
+    if(filterSub && e.category !== filterSub) return false;
+    if(filterFrom && e.date < filterFrom) return false;
+    if(filterTo && e.date > filterTo) return false;
+    if(q && !(e.category.toLowerCase().includes(q) ||
+              mainNameOfSub(e.category).toLowerCase().includes(q) ||
+              (e.note||'').toLowerCase().includes(q))) return false;
+    return true;
+  });
+  document.getElementById('clearFiltersBtn').style.display = filtersOn ? '' : 'none';
+  document.getElementById('filterNote').textContent = filtersOn
+    ? 'Showing ' + displayEntries.length + ' of ' + monthEntries.length + ' entr' + (monthEntries.length === 1 ? 'y' : 'ies') +
+      ' · total ' + fmtMoney(displayEntries.reduce((s,e) => s + e.amount, 0))
+    : '';
+
+  const rows = document.getElementById('entryRows');
+  rows.innerHTML = '';
+  if(displayEntries.length === 0){
+    rows.innerHTML = '<tr class="empty-row"><td colspan="5">' + (monthEntries.length === 0 ? 'No entries yet this month.' : 'No entries match your search or filters.') + '</td></tr>';
+  }else{
+    displayEntries.slice().reverse().forEach(e=>{ /* newest added first */
+      const tr = document.createElement('tr');
+      if(kindOf(e.category) === 'savings') tr.className = 'row-savings';
+      tr.innerHTML =
+        '<td>' + e.date.slice(8,10) + '/' + e.date.slice(5,7) + '</td>' +
+        '<td>' + esc(e.category) + '<div class="main-tag">' + esc(mainNameOfSub(e.category)) + '</div></td>' +
+        '<td class="note-col">' + esc(e.note || '') + (e.autoGenerated ? ' <span class="auto-tag">auto</span>' : '') + '</td>' +
+        '<td class="amt">' + fmtMoney(e.amount) + '</td>' +
+        '<td><button class="edit-btn" data-id="' + e.id + '" title="Edit">✎</button><button class="del-btn" data-id="' + e.id + '" title="Delete">✕</button></td>';
+      rows.appendChild(tr);
+    });
+  }
+  rows.querySelectorAll('.del-btn').forEach(btn=>{
+    btn.addEventListener('click', async ()=>{
+      const e = state.entries.find(e => e.id === btn.dataset.id);
+      if(!e) return;
+      if(!confirm('Delete ' + e.category + ' ' + fmtMoney(e.amount) + ' on ' + e.date.slice(8,10) + '/' + e.date.slice(5,7) + '?')) return;
+      if(e.recurringId){
+        const t = state.recurringTemplates.find(t => t.id === e.recurringId);
+        if(t){
+          if(!Array.isArray(t.skip)) t.skip = [];
+          const mk = e.date.slice(0,7);
+          if(!t.skip.includes(mk)) t.skip.push(mk);
+        }
+      }
+      state.entries = state.entries.filter(x => x.id !== e.id);
+      if(editingId === e.id) exitEditMode();
+      await saveState();
+      render();
+    });
+  });
+  rows.querySelectorAll('.edit-btn').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      const e = state.entries.find(e => e.id === btn.dataset.id);
+      if(!e) return;
+      editingId = e.id;
+      document.getElementById('fDate').value = e.date;
+      document.getElementById('fCategory').value = e.category;
+      document.getElementById('fAmount').value = e.amount;
+      document.getElementById('fNote').value = e.note || '';
+      document.getElementById('recurRow').style.display = 'none';
+      const addBtn = document.getElementById('addBtn');
+      addBtn.textContent = 'Update entry';
+      addBtn.classList.add('editing');
+      document.getElementById('cancelEditBtn').style.display = '';
+      document.getElementById('fAmount').scrollIntoView({behavior:'smooth', block:'center'});
+    });
+  });
+
+  renderCategories(monthEntries.filter(e => kindOf(e.category) === 'expense'), spent);
+  renderRecurringPanel();
+  renderBackupInfo();
+}
+
+function renderGroups(perCat, perGroup){
+  const host = document.getElementById('groupCards');
+  host.innerHTML = '';
+  state.categories.forEach(c => {
+    const g = groupByKey(c.group) || {key:'', kind:'expense', subs:[]};
+    const amt = perGroup[c.group] || 0;
+    let html = '<div class="group-head"><span>' + esc(c.name) + '</span><span>' +
+      fmtMoney(amt) + (c.limit > 0 ? ' of ' + fmtMoney(c.limit) : '') + '</span></div>';
+    if(c.limit > 0){
+      const ratio = amt / c.limit;
+      let cls = 'progress-fill', note = '';
+      if(g.kind === 'savings'){
+        note = amt >= c.limit ? 'Goal reached.' : fmtMoney(c.limit - amt) + ' to go.';
+      }else if(amt > c.limit){
+        cls += ' over'; note = 'Over by ' + fmtMoney(amt - c.limit) + '.';
+      }else if(g.kind === 'debt'){
+        note = amt >= c.limit ? 'Paid.' : fmtMoney(c.limit - amt) + ' left to pay.';
+      }else{
+        if(g.key === 'guilt' && ratio >= 0.85) cls += ' warn';
+        note = fmtMoney(c.limit - amt) + ' left.';
+      }
+      html += '<div class="progress-wrap"><div class="progress-track"><div class="' + cls +
+        '" style="width:' + (Math.min(ratio,1)*100).toFixed(1) + '%"></div></div>' +
+        '<div class="progress-note">' + note + '</div></div>';
+    }
+    const parts = g.subs.filter(s => perCat[s]).map(s => esc(s) + ' ' + fmtMoney(perCat[s]));
+    html += '<div class="sub-line">' + (parts.length ? parts.join(' · ') : 'Nothing logged yet.') + '</div>';
+    const card = document.createElement('div');
+    card.className = 'group-card kind-' + g.kind;
+    card.innerHTML = html;
+    host.appendChild(card);
+  });
+}
+
+function exitEditMode(){
+  editingId = null;
+  document.getElementById('fDate').value = defaultDate();
+  populateCategorySelect();
+  document.getElementById('fAmount').value = '';
+  document.getElementById('fNote').value = '';
+  document.getElementById('fRecurring').checked = false;
+  document.getElementById('recurRow').style.display = '';
+  const addBtn = document.getElementById('addBtn');
+  addBtn.textContent = 'Add entry';
+  addBtn.classList.remove('editing');
+  document.getElementById('cancelEditBtn').style.display = 'none';
+}
+
+function renderCategories(expenseEntries, totalSpent){
+  const byCategory = {};
+  expenseEntries.forEach(e=>{ byCategory[e.category] = (byCategory[e.category]||0) + e.amount; });
+  const sorted = Object.entries(byCategory).sort((a,b)=>b[1]-a[1]);
+
+  const catRows = document.getElementById('catRows');
+  catRows.innerHTML = '';
+  if(sorted.length === 0){
+    catRows.innerHTML = '<tr class="empty-row"><td colspan="3">Nothing logged yet.</td></tr>';
+  }else{
+    sorted.forEach(([name, amt])=>{
+      const pct = totalSpent > 0 ? (amt/totalSpent*100).toFixed(1) : '0.0';
+      const tr = document.createElement('tr');
+      tr.innerHTML =
+        '<td class="cat-name"><span class="cat-swatch" style="background:' + catColor(name) + '"></span>' + esc(name) + '</td>' +
+        '<td class="amt">' + fmtMoney(amt) + '</td>' +
+        '<td class="pct">' + pct + '%</td>';
+      catRows.appendChild(tr);
+    });
+  }
+
+  const pieEl = document.getElementById('pieChart');
+  const legendEl = document.getElementById('pieLegend');
+  legendEl.innerHTML = '';
+  if(sorted.length === 0 || totalSpent === 0){
+    pieEl.style.background = 'var(--paper)';
+  }else{
+    let acc = 0;
+    const stops = sorted.map(([name, amt])=>{
+      const start = acc/totalSpent*360;
+      acc += amt;
+      const end = acc/totalSpent*360;
+      return catColor(name) + ' ' + start + 'deg ' + end + 'deg';
+    });
+    pieEl.style.background = 'conic-gradient(' + stops.join(',') + ')';
+    sorted.forEach(([name, amt])=>{
+      const pct = (amt/totalSpent*100).toFixed(0);
+      const li = document.createElement('div');
+      li.className = 'legend-item';
+      li.innerHTML = '<span class="name"><span class="swatch" style="background:' + catColor(name) + '"></span>' + esc(name) + '</span><span>' + pct + '%</span>';
+      legendEl.appendChild(li);
+    });
+  }
+}
+
+function renderRecurringPanel(){
+  const list = document.getElementById('recurList');
+  list.innerHTML = '';
+  if(state.recurringTemplates.length === 0){
+    list.innerHTML = '<div class="section-note" style="margin:4px 0;">Nothing set up yet — check "Repeat this every month" when adding an entry.</div>';
+    return;
+  }
+  state.recurringTemplates.forEach(t=>{
+    const chip = document.createElement('div');
+    chip.className = 'cat-chip';
+    const noteText = t.note ? ' (' + esc(t.note) + ')' : '';
+    chip.innerHTML = '<span>' + esc(t.category) + ' — ' + fmtMoney(t.amount) + noteText + ', day ' + t.dayOfMonth + '</span><button data-id="' + t.id + '" title="Stop repeating">✕</button>';
+    list.appendChild(chip);
+  });
+  list.querySelectorAll('button').forEach(btn=>{
+    btn.addEventListener('click', async ()=>{
+      state.recurringTemplates = state.recurringTemplates.filter(t => t.id !== btn.dataset.id);
+      await saveState();
+      renderRecurringPanel();
+    });
+  });
+}
+
+/* ---- Manage sub-categories ---- */
+function subNameTaken(name, except){
+  const low = name.toLowerCase();
+  if(except && except.toLowerCase() === low) return false;
+  return ALL_SUBS.some(x => x.name.toLowerCase() === low) || GROUPS.some(g => g.name.toLowerCase() === low);
+}
+function renderSubManager(){
+  const host = document.getElementById('subManager');
+  host.innerHTML = '';
+  GROUPS.forEach(g => {
+    const main = state.categories.find(c => c.group === g.key);
+    const box = document.createElement('div');
+    box.className = 'sub-group';
+    let chips = '';
+    g.subs.forEach(n => {
+      chips += '<div class="cat-chip"><span>' + esc(n) + '</span>' +
+        '<button class="ren" data-act="ren" data-g="' + g.key + '" data-n="' + esc(n) + '" title="Rename">✎</button>' +
+        '<button data-act="del" data-g="' + g.key + '" data-n="' + esc(n) + '" title="Remove">✕</button></div>';
+    });
+    box.innerHTML = '<div class="sub-group-title">' + esc(main ? main.name : g.name) + '</div>' +
+      '<div class="cat-list">' + chips + '</div>' +
+      '<div class="sub-add"><input type="text" maxlength="30" id="subIn-' + g.key + '" placeholder="New tag name">' +
+      '<button data-act="add" data-g="' + g.key + '">Add</button></div>';
+    host.appendChild(box);
+  });
+}
+function refreshPlanSubs(){
+  document.querySelectorAll('#planEditor small[data-g]').forEach(el => {
+    const g = groupByKey(el.dataset.g);
+    el.textContent = g ? g.subs.join(', ') : '';
+  });
+}
+async function afterSubChange(msg){
+  applySubs(state.subs);
+  const ok = await saveState();
+  populateCategorySelect();
+  refreshPlanSubs();
+  render();
+  renderSubManager();
+  if(ok) setStatus(msg);
+}
+document.getElementById('subManager').addEventListener('click', async (ev)=>{
+  const btn = ev.target.closest('button[data-act]');
+  if(!btn) return;
+  const gk = btn.dataset.g, n = btn.dataset.n, act = btn.dataset.act;
+  const list = state.subs[gk];
+  if(act === 'add'){
+    const inp = document.getElementById('subIn-' + gk);
+    const name = inp.value.trim().slice(0,30);
+    if(!name){ setStatus('Type a tag name first.'); return; }
+    if(subNameTaken(name)){ setStatus('That name is already used. Pick a different one.'); return; }
+    list.push(name);
+    await afterSubChange('Added "' + name + '".');
+  }else if(act === 'ren'){
+    const input = prompt('Rename "' + n + '" to:', n);
+    if(input === null) return;
+    const name = input.trim().slice(0,30);
+    if(!name || name === n) return;
+    if(subNameTaken(name, n)){ setStatus('That name is already used. Pick a different one.'); return; }
+    list[list.indexOf(n)] = name;
+    state.entries.forEach(e => { if(e.category === n) e.category = name; });
+    state.recurringTemplates.forEach(t => { if(t.category === n) t.category = name; });
+    await afterSubChange('Renamed to "' + name + '".');
+  }else if(act === 'del'){
+    const used = state.entries.filter(e => e.category === n).length +
+                 state.recurringTemplates.filter(t => t.category === n).length;
+    if(used){ setStatus('"' + n + '" has ' + used + ' entr' + (used === 1 ? 'y' : 'ies') + ' or repeat item(s). Rename it instead, or edit those entries first.'); return; }
+    if(list.length <= 1){ setStatus('Each main category needs at least one tag.'); return; }
+    if(!confirm('Remove the tag "' + n + '"?')) return;
+    list.splice(list.indexOf(n), 1);
+    await afterSubChange('Removed "' + n + '".');
+  }
+});
+
+/* ---- Events ---- */
+document.getElementById('prevMonth').addEventListener('click', ()=>{
+  if(monthKey(currentMonth) <= state.startMonth) return;
+  currentMonth.setMonth(currentMonth.getMonth()-1);
+  syncIncomeField();
+  render();
+});
+document.getElementById('nextMonth').addEventListener('click', ()=>{
+  currentMonth.setMonth(currentMonth.getMonth()+1);
+  syncIncomeField();
+  render();
+});
+
+document.getElementById('searchBox').addEventListener('input', (e)=>{
+  searchText = e.target.value;
+  render();
+});
+
+document.getElementById('printBtn').addEventListener('click', ()=>{
+  window.print();
+});
+if(IS_APP) document.getElementById('printBtn').style.display = 'none';
+
+document.getElementById('filterMain').addEventListener('change', (e)=>{
+  filterMain = e.target.value;
+  populateFilterSelects();
+  render();
+});
+document.getElementById('filterSub').addEventListener('change', (e)=>{
+  filterSub = e.target.value;
+  render();
+});
+document.getElementById('filterFrom').addEventListener('input', (e)=>{
+  filterFrom = e.target.value;
+  render();
+});
+document.getElementById('filterTo').addEventListener('input', (e)=>{
+  filterTo = e.target.value;
+  render();
+});
+document.getElementById('clearFiltersBtn').addEventListener('click', ()=>{
+  filterMain = ''; filterSub = ''; filterFrom = ''; filterTo = ''; searchText = '';
+  document.getElementById('searchBox').value = '';
+  document.getElementById('filterFrom').value = '';
+  document.getElementById('filterTo').value = '';
+  populateFilterSelects();
+  render();
+});
+
+document.getElementById('bIncome').addEventListener('input', updatePlanTotals);
+
+/* CSV export */
+document.getElementById('exportCsvBtn').addEventListener('click', async ()=>{
+  const rows = [['Date','Category','Note','Amount']];
+  entriesForMonth().slice().sort((a,b)=>a.date.localeCompare(b.date)).forEach(e=>{
+    rows.push([e.date, e.category, (e.note||''), e.amount]);
+  });
+  const csv = rows.map(r => r.map(v => '"' + String(v).replace(/"/g,'""') + '"').join(',')).join('\n');
+  const ok = await saveFile('ledger-' + monthKey(currentMonth) + '.csv', csv, 'text/csv');
+  if(!ok) setStatus('CSV was not saved.');
+});
+
+/* CSV import */
+function parseCSV(text){
+  const rows = [];
+  let cur = '', row = [], inQuotes = false;
+  for(let i=0;i<text.length;i++){
+    const ch = text[i];
+    if(inQuotes){
+      if(ch === '"'){
+        if(text[i+1] === '"'){ cur += '"'; i++; } else { inQuotes = false; }
+      } else cur += ch;
+    } else {
+      if(ch === '"') inQuotes = true;
+      else if(ch === ','){ row.push(cur); cur=''; }
+      else if(ch === '\n' || ch === '\r'){
+        if(ch === '\r' && text[i+1] === '\n') i++;
+        row.push(cur); cur=''; rows.push(row); row=[];
+      } else cur += ch;
+    }
+  }
+  if(cur.length>0 || row.length>0){ row.push(cur); rows.push(row); }
+  return rows.filter(r => !(r.length===1 && r[0].trim() === ''));
+}
+
+document.getElementById('importCsvBtn').addEventListener('click', ()=>{
+  document.getElementById('importCsvInput').click();
+});
+document.getElementById('importCsvInput').addEventListener('change', (e)=>{
+  const file = e.target.files[0];
+  if(!file){ return; }
+  const reader = new FileReader();
+  reader.onload = async ()=>{
+    const text = String(reader.result).replace(/^\uFEFF/, '');
+    const rows = parseCSV(text);
+    if(rows.length === 0){ setStatus('That CSV looked empty.'); return; }
+    let start = 0;
+    const header = rows[0].map(h => (h||'').trim().toLowerCase());
+    if(header[0] === 'date') start = 1;
+    let added = 0, skipped = 0, dupes = 0;
+    for(let i = start; i < rows.length; i++){
+      const r = rows[i];
+      if(r.length < 4){ skipped++; continue; }
+      const date = (r[0]||'').trim();
+      const categoryRaw = (r[1]||'').trim();
+      const note = (r[2]||'').trim();
+      const amount = parseFloat(r[3]);
+      if(!/^\d{4}-\d{2}-\d{2}$/.test(date) || !categoryRaw || isNaN(amount) || amount <= 0){ skipped++; continue; }
+      if(date.slice(0,7) < state.startMonth){ skipped++; continue; }
+      const sub = resolveSub(categoryRaw, note);
+      if(!sub){ skipped++; continue; }
+      if(state.entries.some(x => x.date === date && x.category === sub && x.amount === amount && (x.note||'') === note)){ dupes++; continue; }
+      state.entries.push({
+        id: Date.now().toString(36)+Math.random().toString(36).slice(2,6)+i,
+        date, category: sub, amount, note
+      });
+      added++;
+    }
+    populateCategorySelect();
+    renderPlanEditor();
+    await saveState();
+    render();
+    setStatus('Imported ' + added + ' entr' + (added===1?'y':'ies') +
+      (dupes ? ', ' + dupes + ' already there' : '') +
+      (skipped ? ', skipped ' + skipped + ' row(s).' : '.'));
+  };
+  reader.readAsText(file);
+  e.target.value = '';
+});
+
+/* Backup / restore */
+document.getElementById('downloadBackupBtn').addEventListener('click', downloadBackup);
+document.getElementById('bannerBackupBtn').addEventListener('click', downloadBackup);
+document.getElementById('restoreBackupBtn').addEventListener('click', ()=>{
+  if(!confirm('Restoring replaces everything in this ledger with the backup file. Continue?')) return;
+  document.getElementById('restoreBackupInput').click();
+});
+document.getElementById('restoreBackupInput').addEventListener('change', (e)=>{
+  const file = e.target.files[0];
+  if(!file){ return; }
+  const reader = new FileReader();
+  reader.onload = async ()=>{
+    try{
+      state = migrate(JSON.parse(reader.result));
+      await saveState();
+      populateCategorySelect();
+      setDateMin();
+      clampMonth();
+      renderPlanEditor();
+      renderSubManager();
+      render();
+      setStatus('Backup restored.');
+    }catch(err){
+      setStatus('That file could not be read as a backup.');
+    }
+  };
+  reader.readAsText(file);
+  e.target.value = '';
+});
+
+/* Add / update an entry */
+document.getElementById('addBtn').addEventListener('click', async ()=>{
+  const date = document.getElementById('fDate').value;
+  const category = document.getElementById('fCategory').value;
+  const amount = parseFloat(document.getElementById('fAmount').value);
+  const note = document.getElementById('fNote').value.trim();
+  if(!date || !category || !amount || amount <= 0){
+    setStatus('Enter a date, category and an amount above zero.');
+    return;
+  }
+  if(date.slice(0,7) < state.startMonth){
+    setStatus('This ledger starts from ' + state.startMonth + ' — pick a date from then on.');
+    return;
+  }
+
+  const parts = date.split('-');
+  const entryMonth = new Date(parseInt(parts[0],10), parseInt(parts[1],10)-1, 1);
+
+  if(editingId){
+    const e = state.entries.find(e => e.id === editingId);
+    if(e){ e.date = date; e.category = category; e.amount = amount; e.note = note; }
+    exitEditMode();
+    currentMonth = entryMonth;
+    syncIncomeField();
+    const ok = await saveState();
+    render();
+    if(ok) setStatus('');
+    return;
+  }
+
+  const recurring = document.getElementById('fRecurring').checked;
+  const newEntry = { id: Date.now().toString(36)+Math.random().toString(36).slice(2,6), date, category, amount, note };
+
+  if(recurring){
+    const template = {
+      id: 'r'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),
+      category, amount, note, dayOfMonth: parseInt(parts[2], 10),
+      startMonth: date.slice(0,7), skip: []
+    };
+    state.recurringTemplates.push(template);
+    newEntry.recurringId = template.id;
+  }
+  state.entries.push(newEntry);
+
+  document.getElementById('fAmount').value = '';
+  document.getElementById('fNote').value = '';
+  document.getElementById('fRecurring').checked = false;
+  currentMonth = entryMonth;
+    syncIncomeField();
+  const ok = await saveState();
+  render();
+  if(ok) setStatus('');
+});
+
+document.getElementById('cancelEditBtn').addEventListener('click', ()=>{
+  exitEditMode();
+});
+
+/* Plan editor actions */
+document.getElementById('savePlanBtn').addEventListener('click', async ()=>{
+  commitPlanInputs();
+  const ok = await saveState();
+  populateCategorySelect();
+  renderPlanEditor();
+  render();
+  setStatus(ok ? 'Plan saved. Income set for ' + monthLabel(currentMonth) + '.' : 'Could not save the plan just now — try again.');
+});
+
+(async function init(){
+  migrateProfileDataIfNeeded();
+  await loadState();
+  const warning = loadProblem ? document.getElementById('statusNote').textContent : '';
+  await saveState();
+  document.getElementById('fDate').value = defaultDate();
+  setDateMin();
+  clampMonth();
+  populateCategorySelect();
+  renderPlanEditor();
+  renderSubManager();
+  render();
+  if(warning) setStatus(warning);
+})();
+</script>
+</body>
+</html>
