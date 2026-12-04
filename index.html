@@ -10,6 +10,13 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Ledger">
+<script>
+/* Runs first so the right theme and the lock screen show with no flash */
+(function(){try{
+  document.documentElement.setAttribute('data-theme', localStorage.getItem('ledger-theme') || 'auto');
+  if(localStorage.getItem('ledger-lock')) document.documentElement.classList.add('locked');
+}catch(e){}})();
+</script>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400;8..60,600;8..60,700&family=IBM+Plex+Mono:wght@400;500;600&display=swap');
 
@@ -23,6 +30,34 @@
   --green:#33513B;
   --green-tint:#DCE4DA;
   --amber:#A8672A;
+}
+
+:root{color-scheme:light;}
+:root[data-theme="dark"]{
+  --paper:#12151C;
+  --paper-light:#1B2030;
+  --ink:#E6DFC9;
+  --ink-soft:#9AA3B5;
+  --rule:#3A4155;
+  --rule-red:#D0675E;
+  --green:#7FB08A;
+  --green-tint:#223228;
+  --amber:#D69A55;
+  color-scheme:dark;
+}
+@media (prefers-color-scheme: dark){
+  :root[data-theme="auto"]{
+  --paper:#12151C;
+  --paper-light:#1B2030;
+  --ink:#E6DFC9;
+  --ink-soft:#9AA3B5;
+  --rule:#3A4155;
+  --rule-red:#D0675E;
+  --green:#7FB08A;
+  --green-tint:#223228;
+  --amber:#D69A55;
+  color-scheme:dark;
+  }
 }
 
 *{box-sizing:border-box;}
@@ -253,7 +288,41 @@ details[open] summary::before{content:"– ";}
 .sub-add button:hover{background:var(--ink);color:var(--paper-light);}
 .status-note{font-size:11px;color:var(--ink-soft);margin-top:16px;padding:0 18px 0 8px;}
 
+/* Lock screen */
+#lockScreen{
+  display:none;position:fixed;inset:0;z-index:1000;background:var(--paper);color:var(--ink);
+  align-items:center;justify-content:center;padding:20px;overflow:auto;
+}
+html.locked #lockScreen{display:flex;}
+html.locked{overflow:hidden;}
+html.locked .ledger, html.privacy .ledger{visibility:hidden;}
+.lock-box{width:100%;max-width:300px;text-align:center;}
+.lock-title{font-size:22px;font-weight:700;}
+.lock-sub{font-size:13px;color:var(--ink-soft);margin-top:4px;}
+.lock-dots{display:flex;justify-content:center;gap:14px;margin:22px 0 8px;}
+.lock-dots span{width:14px;height:14px;border-radius:50%;border:1px solid var(--ink);}
+.lock-dots span.on{background:var(--ink);}
+.lock-msg{min-height:18px;font-size:12.5px;color:var(--rule-red);margin-bottom:8px;}
+.lock-pad{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:6px auto 14px;max-width:240px;}
+.lock-pad button{
+  height:56px;font-family:'IBM Plex Mono', monospace;font-size:22px;background:none;color:var(--ink);
+  border:1px solid var(--rule);cursor:pointer;
+}
+.lock-pad button:active{background:var(--ink);color:var(--paper-light);}
+.lock-pad .blank{visibility:hidden;}
+.lock-links{display:flex;flex-direction:column;gap:8px;align-items:center;}
+.lock-links button{
+  background:none;border:none;color:var(--ink-soft);text-decoration:underline;cursor:pointer;
+  font-family:'Source Serif 4', serif;font-size:13px;padding:4px;
+}
+.set-field{margin-bottom:12px;max-width:220px;}
+.set-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px;}
+
 @media print{
+  :root[data-theme="dark"], :root[data-theme="auto"]{
+    --paper:#E8E0C9;--paper-light:#F6F1E2;--ink:#22314A;--ink-soft:#5B6478;--rule:#C6BB9C;
+    --rule-red:#9C3B34;--green:#33513B;--green-tint:#DCE4DA;--amber:#A8672A;color-scheme:light;
+  }
   body{background:#fff;padding:0;}
   .ledger{border:none;max-width:100%;padding-left:0;}
   .ledger::before{display:none;}
@@ -265,6 +334,25 @@ details[open] summary::before{content:"– ";}
 </style>
 </head>
 <body>
+
+<div id="lockScreen" role="dialog" aria-label="Ledger is locked">
+  <div class="lock-box">
+    <div class="lock-title">Personal Ledger</div>
+    <div class="lock-sub">Enter your PIN</div>
+    <div class="lock-dots" id="lockDots"><span></span><span></span><span></span><span></span></div>
+    <div class="lock-msg" id="lockMsg"></div>
+    <div class="lock-pad" id="lockPad">
+      <button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button>
+      <button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button>
+      <button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button>
+      <button class="blank" tabindex="-1" aria-hidden="true">0</button><button data-k="0">0</button><button data-k="del" aria-label="Delete">⌫</button>
+    </div>
+    <div class="lock-links">
+      <button id="lockBioBtn" style="display:none;">Use fingerprint</button>
+      <button id="lockForgotBtn">Forgot PIN?</button>
+    </div>
+  </div>
+</div>
 
 <div class="ledger">
   <div class="ledger-head">
@@ -452,6 +540,70 @@ details[open] summary::before{content:"– ";}
 
   <section class="no-print">
     <details>
+      <summary>Appearance</summary>
+      <div class="settings-body">
+        <label for="themeSelect">Theme</label>
+        <select id="themeSelect" style="max-width:260px;">
+          <option value="auto">Auto (follow the phone)</option>
+          <option value="light">Light</option>
+          <option value="dark">Dark</option>
+        </select>
+      </div>
+    </details>
+  </section>
+
+  <section class="no-print">
+    <details>
+      <summary>App lock</summary>
+      <div class="settings-body">
+        <div class="section-note">A 4-digit PIN is asked when the app opens and after it has been away for a minute. It keeps other people out. It does not encrypt your data. If you forget the PIN, the only way in is to erase the app data and restore a backup, so keep your backups up to date.</div>
+        <div class="section-note" id="lockStatus" style="color:var(--ink);"></div>
+        <div class="set-field" id="lockCurrentWrap" style="display:none;">
+          <label for="lockCurrent">Current PIN</label>
+          <input type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" id="lockCurrent" autocomplete="off">
+        </div>
+        <div class="set-field">
+          <label for="lockNew" id="lockNewLabel">New PIN (4 digits)</label>
+          <input type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" id="lockNew" autocomplete="off">
+        </div>
+        <div class="set-field">
+          <label for="lockConfirm">Confirm new PIN</label>
+          <input type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" id="lockConfirm" autocomplete="off">
+        </div>
+        <label class="check-row" id="lockBioRow" style="display:none;margin-bottom:12px;"><input type="checkbox" id="lockBio"> Unlock with fingerprint</label>
+        <div class="set-actions">
+          <button class="text-btn" id="lockSaveBtn">Turn on lock</button>
+          <button class="text-btn" id="lockOffBtn" style="display:none;">Turn off lock</button>
+        </div>
+      </div>
+    </details>
+  </section>
+
+  <section class="no-print">
+    <details>
+      <summary>Google Sheet sync</summary>
+      <div class="settings-body">
+        <div class="section-note">Sends a copy of your entries, monthly totals and limits to a Google Sheet when you open the app and are online. It goes one way: changing the sheet does not change the app. Setup steps are in the file Google-Sheet-setup.txt.</div>
+        <div class="set-field" style="max-width:none;">
+          <label for="syncUrl">Web app link</label>
+          <input type="text" id="syncUrl" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off" autocapitalize="off">
+        </div>
+        <div class="set-field">
+          <label for="syncSecret">Secret word</label>
+          <input type="password" id="syncSecret" autocomplete="off">
+        </div>
+        <div class="set-actions">
+          <button class="text-btn" id="syncSaveBtn">Save</button>
+          <button class="text-btn" id="syncNowBtn">Sync now</button>
+          <button class="text-btn" id="syncOffBtn">Turn off</button>
+        </div>
+        <div class="section-note" id="syncInfo" style="margin-top:12px;margin-bottom:0;"></div>
+      </div>
+    </details>
+  </section>
+
+  <section class="no-print">
+    <details>
       <summary>Backup &amp; restore</summary>
       <div class="settings-body">
         <div class="section-note">Your data lives on this device only. Download a backup now and then to keep a copy, or move it to another device.</div>
@@ -471,6 +623,7 @@ details[open] summary::before{content:"– ";}
 <script>
 const STORAGE_KEY = 'ledger-data';
 const LEDGER_START = '2026-11';   // the ledger begins in November 2026
+const PALETTE_DARK = ['#D0675E','#7FB08A','#D69A55','#8FA6C9','#9AA3B5','#C79B7A','#7FB5A0','#C58AA8','#B7BFCC','#E0B05F','#6FA8D0','#C9B66A','#A98BD0'];
 const PALETTE = ['#9C3B34','#33513B','#A8672A','#22314A','#6B7C93','#7A5238','#4F6D5C','#8A4F6B','#5B6478','#B4772A','#3F6C8C','#8C7A3F','#6E3F8C'];
 
 const GROUPS = [
@@ -587,7 +740,8 @@ function sumLimits(kind){
 function catColor(name){
   const low = String(name).toLowerCase();
   const idx = ALL_SUBS.findIndex(s => s.name.toLowerCase() === low);
-  return PALETTE[(idx < 0 ? 0 : idx) % PALETTE.length];
+  const pal = isDark() ? PALETTE_DARK : PALETTE;
+  return pal[(idx < 0 ? 0 : idx) % pal.length];
 }
 
 /* Turn a typed name (a sub-category or a main category) into a sub-category.
@@ -1523,7 +1677,358 @@ document.getElementById('savePlanBtn').addEventListener('click', async ()=>{
   setStatus(ok ? 'Plan saved. Income set for ' + monthLabel(currentMonth) + '.' : 'Could not save the plan just now — try again.');
 });
 
+
+/* ================= Theme ================= */
+function themePref(){
+  try{ return localStorage.getItem('ledger-theme') || 'auto'; }catch(e){ return 'auto'; }
+}
+function isDark(){
+  const t = themePref();
+  return t === 'dark' || (t === 'auto' && !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches));
+}
+function applyTheme(){
+  document.documentElement.setAttribute('data-theme', themePref());
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if(meta) meta.setAttribute('content', isDark() ? '#12151C' : '#22314A');
+}
+document.getElementById('themeSelect').addEventListener('change', (e)=>{
+  try{ localStorage.setItem('ledger-theme', e.target.value); }catch(err){}
+  applyTheme();
+  if(state) render();
+});
+if(window.matchMedia){
+  const mq = window.matchMedia('(prefers-color-scheme: dark)');
+  const onChange = ()=>{ applyTheme(); if(state) render(); };
+  if(mq.addEventListener) mq.addEventListener('change', onChange);
+}
+
+/* ================= App lock ================= */
+const LOCK_KEY = 'ledger-lock';
+const RELOCK_AFTER_MS = 60000;
+let pinBuf = '', pinFails = 0, lockedUntil = 0, hiddenAt = 0, bioPlugin = null;
+
+function getLock(){
+  try{
+    const v = JSON.parse(localStorage.getItem(LOCK_KEY) || 'null');
+    return v && v.hash && v.salt ? v : null;
+  }catch(e){ return null; }
+}
+function putLock(v){
+  try{
+    if(v) localStorage.setItem(LOCK_KEY, JSON.stringify(v)); else localStorage.removeItem(LOCK_KEY);
+    return true;
+  }catch(e){ return false; }
+}
+function isLocked(){ return document.documentElement.classList.contains('locked'); }
+
+function toHex(buf){ return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2,'0')).join(''); }
+function fromHex(h){ return new Uint8Array((h.match(/.{2}/g) || []).map(x => parseInt(x,16))); }
+async function hashPin(pin, saltHex){
+  if(window.crypto && crypto.subtle){
+    const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(pin), 'PBKDF2', false, ['deriveBits']);
+    const bits = await crypto.subtle.deriveBits({name:'PBKDF2', salt:fromHex(saltHex), iterations:100000, hash:'SHA-256'}, key, 256);
+    return toHex(bits);
+  }
+  return 'x' + hashText(saltHex + ':' + pin);   // fallback when the browser has no crypto
+}
+function newSalt(){
+  const a = new Uint8Array(16);
+  if(window.crypto && crypto.getRandomValues) crypto.getRandomValues(a);
+  else for(let i=0;i<16;i++) a[i] = Math.floor(Math.random()*256);
+  return toHex(a);
+}
+
+function bio(){
+  if(!bioPlugin && IS_APP) bioPlugin = window.Capacitor.registerPlugin('NativeBiometric');
+  return bioPlugin;
+}
+async function bioAvailable(){
+  if(!IS_APP) return false;
+  try{ const r = await bio().isAvailable({useFallback:false}); return !!(r && r.isAvailable); }
+  catch(e){ return false; }
+}
+async function bioCheck(reason){
+  try{
+    await bio().verifyIdentity({reason:reason, title:'Ledger', subtitle:reason, negativeButtonText:'Use PIN', maxAttempts:3});
+    return true;
+  }catch(e){ return false; }
+}
+
+function renderDots(){
+  document.querySelectorAll('#lockDots span').forEach((d,i)=> d.classList.toggle('on', i < pinBuf.length));
+}
+function lockMsg(t){ document.getElementById('lockMsg').textContent = t || ''; }
+function unlock(){
+  pinBuf = ''; pinFails = 0; renderDots(); lockMsg('');
+  document.documentElement.classList.remove('locked', 'privacy');
+}
+async function tryBio(){
+  const lock = getLock();
+  if(!lock || !lock.bio || !IS_APP) return;
+  if(await bioCheck('Unlock Ledger')) unlock();
+}
+function startUnlockFlow(){
+  pinBuf = ''; renderDots(); lockMsg('');
+  const lock = getLock();
+  document.getElementById('lockBioBtn').style.display = (lock && lock.bio && IS_APP) ? '' : 'none';
+  tryBio();
+}
+function showLock(){
+  document.documentElement.classList.add('locked');
+  startUnlockFlow();
+}
+async function submitPin(){
+  const lock = getLock();
+  if(!lock){ unlock(); return; }
+  if(Date.now() < lockedUntil){
+    lockMsg('Too many tries. Wait a little.'); pinBuf = ''; renderDots(); return;
+  }
+  const h = await hashPin(pinBuf, lock.salt);
+  if(h === lock.hash){ unlock(); return; }
+  pinFails++;
+  pinBuf = ''; renderDots();
+  if(pinFails >= 5){ lockedUntil = Date.now() + 30000; pinFails = 0; lockMsg('Too many tries. Try again in 30 seconds.'); }
+  else lockMsg('Wrong PIN.');
+}
+function pressKey(k){
+  if(!isLocked()) return;
+  if(k === 'del'){ pinBuf = pinBuf.slice(0,-1); renderDots(); return; }
+  if(!/^\d$/.test(k) || pinBuf.length >= 4) return;
+  lockMsg('');
+  pinBuf += k; renderDots();
+  if(pinBuf.length === 4) submitPin();
+}
+document.getElementById('lockPad').addEventListener('click', (e)=>{
+  const b = e.target.closest('button[data-k]');
+  if(b) pressKey(b.dataset.k);
+});
+document.addEventListener('keydown', (e)=>{
+  if(!isLocked()) return;
+  if(/^\d$/.test(e.key)) pressKey(e.key);
+  else if(e.key === 'Backspace') pressKey('del');
+});
+document.getElementById('lockBioBtn').addEventListener('click', tryBio);
+document.getElementById('lockForgotBtn').addEventListener('click', ()=>{
+  if(!confirm('Forgot PIN? The only way in is to erase everything saved in this app. You can restore a backup afterwards. Continue?')) return;
+  if(!confirm('This deletes all entries and settings on this device. Erase now?')) return;
+  try{ localStorage.clear(); }catch(e){}
+  location.reload();
+});
+
+/* Cover the screen when the app goes to the background; lock again after a minute away */
+document.addEventListener('visibilitychange', ()=>{
+  if(document.hidden){
+    hiddenAt = Date.now();
+    if(getLock()) document.documentElement.classList.add('privacy');
+    return;
+  }
+  if(getLock() && !isLocked() && hiddenAt && Date.now() - hiddenAt > RELOCK_AFTER_MS){
+    showLock();
+  }else if(!isLocked()){
+    document.documentElement.classList.remove('privacy');
+  }
+  if(state) autoSync();
+});
+
+/* ---- Lock settings ---- */
+function setLockField(id, v){ document.getElementById(id).value = v || ''; }
+async function refreshLockUI(){
+  const lock = getLock();
+  document.getElementById('lockStatus').textContent = lock ? 'App lock is on.' : 'App lock is off.';
+  document.getElementById('lockCurrentWrap').style.display = lock ? '' : 'none';
+  document.getElementById('lockNewLabel').textContent = lock ? 'New PIN (4 digits, leave empty to keep the current one)' : 'New PIN (4 digits)';
+  document.getElementById('lockSaveBtn').textContent = lock ? 'Change PIN' : 'Turn on lock';
+  document.getElementById('lockOffBtn').style.display = lock ? '' : 'none';
+  const row = document.getElementById('lockBioRow');
+  row.style.display = 'none';
+  if(lock && IS_APP && await bioAvailable()){
+    row.style.display = '';
+    document.getElementById('lockBio').checked = !!lock.bio;
+  }
+}
+async function checkCurrentPin(){
+  const lock = getLock();
+  const cur = document.getElementById('lockCurrent').value;
+  if(!/^\d{4}$/.test(cur)) return false;
+  return (await hashPin(cur, lock.salt)) === lock.hash;
+}
+document.getElementById('lockSaveBtn').addEventListener('click', async ()=>{
+  const lock = getLock();
+  const np = document.getElementById('lockNew').value;
+  const cp = document.getElementById('lockConfirm').value;
+  if(lock && !(await checkCurrentPin())){ setStatus('Current PIN is not correct.'); return; }
+  if(!/^\d{4}$/.test(np)){ setStatus('The PIN must be exactly 4 digits.'); return; }
+  if(np !== cp){ setStatus('The two PINs do not match.'); return; }
+  const salt = newSalt();
+  const ok = putLock({salt, hash: await hashPin(np, salt), bio: lock ? !!lock.bio : false});
+  ['lockCurrent','lockNew','lockConfirm'].forEach(id => setLockField(id, ''));
+  setStatus(ok ? (lock ? 'PIN changed.' : 'App lock is on.') : 'Could not save the PIN just now.');
+  refreshLockUI();
+});
+document.getElementById('lockOffBtn').addEventListener('click', async ()=>{
+  if(!(await checkCurrentPin())){ setStatus('Enter your current PIN to turn the lock off.'); return; }
+  putLock(null);
+  ['lockCurrent','lockNew','lockConfirm'].forEach(id => setLockField(id, ''));
+  setStatus('App lock is off.');
+  refreshLockUI();
+});
+document.getElementById('lockBio').addEventListener('change', async (e)=>{
+  const lock = getLock();
+  if(!lock){ e.target.checked = false; return; }
+  if(e.target.checked){
+    if(!(await bioCheck('Confirm your fingerprint'))){
+      e.target.checked = false;
+      setStatus('Fingerprint was not set up. Check that a fingerprint is saved in your phone settings.');
+      return;
+    }
+    lock.bio = true;
+  }else{
+    lock.bio = false;
+  }
+  putLock(lock);
+  setStatus(lock.bio ? 'Fingerprint unlock is on.' : 'Fingerprint unlock is off.');
+});
+
+/* ================= Google Sheet sync ================= */
+const SYNC_KEY = 'ledger-sync';
+let syncing = false, lastAutoTry = 0;
+
+function getSync(){
+  try{ return JSON.parse(localStorage.getItem(SYNC_KEY) || 'null') || {}; }catch(e){ return {}; }
+}
+function putSync(o){ try{ localStorage.setItem(SYNC_KEY, JSON.stringify(o)); }catch(e){} }
+function hashText(str){
+  let h = 5381;
+  for(let i = 0; i < str.length; i++) h = ((h << 5) + h + str.charCodeAt(i)) | 0;
+  return String(h);
+}
+function kindLabel(name){
+  const k = kindOf(name);
+  return k === 'savings' ? 'Savings' : (k === 'debt' ? 'Debt payment' : 'Expense');
+}
+/* A full copy of the ledger, sent each time, so edits and deletes always match the sheet */
+function buildSnapshot(){
+  const now = new Date();
+  const sp = state.startMonth.split('-');
+  let y = parseInt(sp[0],10), m = parseInt(sp[1],10) - 1, guard = 0, changed = false;
+  while((y*12 + m) <= (now.getFullYear()*12 + now.getMonth()) && guard++ < 600){
+    if(ensureRecurringForMonth(new Date(y, m, 1))) changed = true;
+    m++; if(m > 11){ m = 0; y++; }
+  }
+  if(changed) saveState();
+
+  const live = state.entries.filter(e => e.date.slice(0,7) >= state.startMonth);
+  const entries = live.slice().sort((a,b) => a.date < b.date ? -1 : (a.date > b.date ? 1 : 0)).map(e => [
+    e.id, e.date, e.date.slice(0,7), mainNameOfSub(e.category), e.category, kindLabel(e.category),
+    e.note || '', e.amount, e.autoGenerated ? 'Yes' : ''
+  ]);
+  const keys = new Set([monthKey(now)]);
+  live.forEach(e => keys.add(e.date.slice(0,7)));
+  Object.keys(state.incomeByMonth).forEach(k => { if(k >= state.startMonth) keys.add(k); });
+  const months = Array.from(keys).sort().map(k => {
+    const list = live.filter(e => e.date.slice(0,7) === k);
+    const sum = kind => list.filter(e => kindOf(e.category) === kind).reduce((t,e) => t + e.amount, 0);
+    const income = incomeFor(k), spent = sum('expense'), debt = sum('debt'), saved = sum('savings');
+    return [k, income, spent, debt, saved, income - spent - debt - saved];
+  });
+  const limits = state.categories.map(c => [c.name, c.limit]);
+  return {entries, months, limits};
+}
+
+function syncStamp(){
+  return new Date().toLocaleString('en-IN', {day:'numeric', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit'});
+}
+function showSyncInfo(msg){
+  const cfg = getSync();
+  let line = '';
+  if(!cfg.url) line = 'Sync is off.';
+  else if(cfg.last) line = 'Last synced: ' + new Date(cfg.last).toLocaleString('en-IN', {day:'numeric', month:'short', hour:'2-digit', minute:'2-digit'}) +
+                           (cfg.count !== undefined ? ' (' + cfg.count + ' entr' + (cfg.count === 1 ? 'y' : 'ies') + ')' : '') + '.';
+  else line = 'Not synced yet.';
+  document.getElementById('syncInfo').textContent = (msg ? msg + ' ' : '') + line;
+}
+function refreshSyncUI(){
+  const cfg = getSync();
+  document.getElementById('syncUrl').value = cfg.url || '';
+  document.getElementById('syncSecret').value = cfg.secret || '';
+  showSyncInfo('');
+}
+
+async function postToSheet(cfg, body){
+  const opts = {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:body};
+  try{
+    const r = await fetch(cfg.url, opts);
+    let j;
+    try{ j = await r.json(); }
+    catch(e){ throw new Error('Google did not accept the link. In Deploy, set "Who has access" to Anyone.'); }
+    if(!j.ok) throw new Error(j.error || 'The sheet refused the data.');
+    return {confirmed:true};
+  }catch(err){
+    if(err && err.name === 'TypeError'){
+      // The reply may be blocked by the browser. Send once more without reading the reply.
+      await fetch(cfg.url, {method:'POST', mode:'no-cors', headers:opts.headers, body:body});
+      return {confirmed:false};
+    }
+    throw err;
+  }
+}
+
+async function syncNow(manual){
+  const cfg = getSync();
+  if(!cfg.url || !cfg.secret){ if(manual) showSyncInfo('Add the link and the secret word first.'); return; }
+  if(!navigator.onLine){ if(manual) showSyncInfo('You are offline. It will sync when you are online.'); return; }
+  if(syncing) return;
+  syncing = true;
+  try{
+    const snap = buildSnapshot();
+    const h = hashText(JSON.stringify(snap));
+    if(!manual && h === cfg.hash) return;                 // nothing changed since the last sync
+    if(manual) showSyncInfo('Syncing…');
+    const res = await postToSheet(cfg, JSON.stringify(Object.assign({secret:cfg.secret, syncedAt:syncStamp()}, snap)));
+    const fresh = getSync();
+    fresh.hash = h; fresh.last = Date.now(); fresh.count = snap.entries.length;
+    putSync(fresh);
+    showSyncInfo(res.confirmed ? 'Synced.' : 'Sent, but this phone could not confirm it. Check the sheet.');
+  }catch(err){
+    if(manual || cfg.last) showSyncInfo((err && err.message && err.name !== 'TypeError') ? err.message : 'Could not reach Google. Try again later.');
+  }finally{
+    syncing = false;
+  }
+}
+function autoSync(){
+  if(Date.now() - lastAutoTry < 300000) return;           // at most once in 5 minutes
+  const cfg = getSync();
+  if(!cfg.url || !cfg.secret) return;
+  lastAutoTry = Date.now();
+  syncNow(false);
+}
+window.addEventListener('online', ()=>{ if(state) autoSync(); });
+
+document.getElementById('syncSaveBtn').addEventListener('click', ()=>{
+  const url = document.getElementById('syncUrl').value.trim();
+  const secret = document.getElementById('syncSecret').value.trim();
+  if(!/^https:\/\/script\.google\.com\/.+/.test(url)){ showSyncInfo('The link should start with https://script.google.com/'); return; }
+  if(!secret){ showSyncInfo('Enter the secret word.'); return; }
+  const cfg = getSync();
+  if(cfg.url !== url || cfg.secret !== secret){ cfg.hash = ''; cfg.last = 0; }
+  cfg.url = url; cfg.secret = secret;
+  putSync(cfg);
+  showSyncInfo('Saved.');
+  lastAutoTry = 0;
+  syncNow(true);
+});
+document.getElementById('syncNowBtn').addEventListener('click', ()=> syncNow(true));
+document.getElementById('syncOffBtn').addEventListener('click', ()=>{
+  if(!confirm('Turn off Google Sheet sync? Your sheet stays as it is.')) return;
+  putSync({});
+  refreshSyncUI();
+});
+
 (async function init(){
+  applyTheme();
+  document.getElementById('themeSelect').value = themePref();
+  if(isLocked() && !getLock()) unlock();                  // lock flag without a saved PIN
+  else if(isLocked()) startUnlockFlow();
   migrateProfileDataIfNeeded();
   await loadState();
   const warning = loadProblem ? document.getElementById('statusNote').textContent : '';
@@ -1536,6 +2041,9 @@ document.getElementById('savePlanBtn').addEventListener('click', async ()=>{
   renderSubManager();
   render();
   if(warning) setStatus(warning);
+  refreshLockUI();
+  refreshSyncUI();
+  autoSync();
 })();
 </script>
 </body>

@@ -49,8 +49,8 @@ function buildWeb(){
   const imp = /@import url\('https:\/\/fonts\.googleapis\.com[^)]*\);/;
   if(!imp.test(html)) throw new Error('Google Fonts @import line not found in index.html');
   html = html.replace(imp, "@import url('fonts/fonts.css');");
-  if(html.split('<script>').length !== 2) throw new Error('Expected exactly one <script> tag in index.html');
-  html = html.replace('<script>', '<script src="capacitor.js"></script>\n<script>');
+  if(!html.includes('<script>')) throw new Error('No <script> tag found in index.html');
+  html = html.replace('<script>', '<script src="capacitor.js"></script>\n<script>');   // first script tag only
   fs.writeFileSync(path.join(www, 'index.html'), html);
   console.log('www ready');
 }
@@ -102,6 +102,15 @@ async function buildAndroid(){
     if(!styles.includes(marker)) throw new Error('styles.xml launch theme not found');
     styles = styles.replace(marker, marker + '\n        <item name="windowSplashScreenBackground">' + NAVY + '</item>');
     fs.writeFileSync(stylesPath, styles);
+  }
+
+  // Fingerprint permission
+  const manifestPath = path.join(root, 'android', 'app', 'src', 'main', 'AndroidManifest.xml');
+  let manifest = fs.readFileSync(manifestPath, 'utf8');
+  if(!manifest.includes('USE_BIOMETRIC')){
+    if(!manifest.includes('<!-- Permissions -->')) throw new Error('AndroidManifest.xml permissions marker not found');
+    manifest = manifest.replace('<!-- Permissions -->', '<!-- Permissions -->\n    <uses-permission android:name="android.permission.USE_BIOMETRIC" />');
+    fs.writeFileSync(manifestPath, manifest);
   }
 
   // Version number grows with every build so a new APK installs over the old one
